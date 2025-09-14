@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Household Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .admin-control {
+            display: none;
+        }
+        body.admin-mode .admin-control {
+            display: table-cell;
+        }
+        body.admin-mode .editable-cell:hover {
+            background-color: #fef9c3; /* yellow-100 */
+            cursor: pointer;
+        }
+        .edit-input {
+            width: 100%;
+            padding: 4px;
+            border: 2px solid #4f46e5; /* indigo-600 */
+            border-radius: 6px;
+            outline: none;
+        }
+        .tab {
+            cursor: pointer;
+            padding: 10px 20px;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s ease-in-out;
+        }
+        .tab.active {
+            border-bottom-color: #4f46e5; /* indigo-600 */
+            color: #4f46e5;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Login View -->
+    <div id="login-view" class="flex items-center justify-center min-h-screen">
+        <div class="w-full max-w-md bg-white p-8 rounded-xl shadow-md">
+            <h2 class="text-2xl font-bold text-center mb-6">Login</h2>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="email" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <button type="submit" class="w-full inline-flex justify-center py-2 px-6 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                    Sign In
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App View (Initially Hidden) -->
+    <div id="main-app" class="hidden container mx-auto p-4 md:p-8 max-w-4xl">
+        <header class="text-center mb-8 relative">
+            <h1 class="text-4xl font-bold text-gray-900">Household Expense Tracker <span id="admin-indicator" class="hidden text-sm text-red-500 font-normal align-middle">(Admin Mode)</span></h1>
+            <p class="text-gray-600">A shared dashboard to manage your monthly finances.</p>
+            <button id="logout-btn" class="absolute top-0 right-0 py-2 px-4 text-sm font-medium rounded-md text-gray-600 hover:bg-gray-200">Logout</button>
+        </header>
+
+        <!-- Month Navigation and Roll Over -->
+        <div class="bg-white p-4 rounded-xl shadow-md mb-6 flex justify-between items-center">
+            <button id="prev-month-btn" class="p-2 rounded-full hover:bg-gray-200 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <h2 id="current-month-display" class="text-2xl font-semibold"></h2>
+            <button id="next-month-btn" class="p-2 rounded-full hover:bg-gray-200 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+            </button>
+        </div>
+        
+        <div id="summary-view" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+             <div class="bg-green-100 p-4 rounded-lg shadow">
+                <h3 class="font-semibold text-green-800">Total Income</h3>
+                <p id="summary-income" class="text-2xl font-bold text-green-900">€0.00</p>
+            </div>
+            <div class="bg-red-100 p-4 rounded-lg shadow">
+                <h3 class="font-semibold text-red-800">Total Expenses</h3>
+                <p id="summary-expenses" class="text-2xl font-bold text-red-900">€0.00</p>
+            </div>
+            <div class="bg-blue-100 p-4 rounded-lg shadow">
+                <h3 class="font-semibold text-blue-800">Net Balance</h3>
+                <p id="summary-net" class="text-2xl font-bold text-blue-900">€0.00</p>
+            </div>
+        </div>
+        
+        <div id="app-view">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div id="income-card" class="bg-green-100 p-4 rounded-lg shadow cursor-pointer hover:bg-green-200 transition">
+                    <h3 class="font-semibold text-green-800">Total Income</h3>
+                    <p id="total-income" class="text-2xl font-bold text-green-900">€0.00</p>
+                </div>
+                <div id="expenses-card" class="bg-red-100 p-4 rounded-lg shadow cursor-pointer hover:bg-red-200 transition">
+                    <h3 class="font-semibold text-red-800">Total Expenses</h3>
+                    <p id="total-expenses" class="text-2xl font-bold text-red-900">€0.00</p>
+                </div>
+                <div class="bg-blue-100 p-4 rounded-lg shadow">
+                    <h3 class="font-semibold text-blue-800">Net Balance</h3>
+                    <p id="net-total" class="text-2xl font-bold text-blue-900">€0.00</p>
+                </div>
+            </div>
+
+            <!-- Add Expense Form -->
+            <div class="bg-white p-6 rounded-xl shadow-md mb-6">
+                <h3 class="text-xl font-semibold mb-4">Add New Entry</h3>
+                <form id="expense-form" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div class="col-span-1 md:col-span-2">
+                        <label for="description" class="block text-sm font-medium text-gray-700">Description</label>
+                        <input type="text" id="description" placeholder="e.g., Groceries, Salary, or 'Admin'" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="amount" class="block text-sm font-medium text-gray-700">Amount (€)</label>
+                        <input type="number" step="0.01" id="amount" placeholder="50 or -50" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                     <div>
+                        <label for="category" class="block text-sm font-medium text-gray-700">Category</label>
+                        <select id="category" required class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                           <!-- Options will be populated by JS -->
+                        </select>
+                    </div>
+                    <div class="flex items-center space-x-2 pt-5">
+                         <input type="checkbox" id="recurring" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                         <label for="recurring" class="text-sm font-medium text-gray-700">Recurring?</label>
+                    </div>
+                    <div class="col-span-1 md:col-span-4 text-right">
+                        <button type="submit" class="w-full md:w-auto inline-flex justify-center py-2 px-6 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">Add Entry</button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="bg-white p-4 rounded-xl shadow-md mb-6 flex justify-end items-center gap-4">
+                 <div id="admin-actions" class="hidden flex-grow">
+                     <button id="delete-selected-btn" class="py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
+                        Delete Selected (<span id="selected-count">0</span>)
+                    </button>
+                 </div>
+                 <button id="roll-over-btn" class="py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
+                    Roll Over to Next Month
+                </button>
+            </div>
+
+            <!-- Expense Table -->
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <div class="border-b border-gray-200 mb-4">
+                    <nav id="tabs" class="-mb-px flex space-x-8" aria-label="Tabs">
+                        <div id="tab-recurring" class="tab active">Recurring</div>
+                        <div id="tab-one-off" class="tab">One-Off</div>
+                    </nav>
+                </div>
+
+                <h3 class="text-xl font-semibold mb-4">Entries for <span id="table-month-name"></span></h3>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider admin-control">
+                                    <input type="checkbox" id="select-all-checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                                </th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider admin-control">Recurring</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider admin-control">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expense-table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Rows will be inserted here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div class="mt-3 text-center">
+                <div id="modal-icon-container" class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
+                    <svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">Confirmation</h3>
+                <div class="mt-2 px-7 py-3">
+                    <p class="text-sm text-gray-500" id="modal-message">Are you sure?</p>
+                    <div id="modal-summary-content" class="text-left max-h-96 overflow-y-auto"></div>
+                </div>
+                <div class="items-center px-4 py-3" id="modal-buttons">
+                    <button id="modal-confirm-btn" class="px-4 py-2 bg-green-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-300">
+                        Confirm
+                    </button>
+                    <button id="modal-cancel-btn" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-auto ml-2 shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300">
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Import Firebase functions
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, query, where, serverTimestamp, onSnapshot, doc, deleteDoc, writeBatch, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Your web app's Firebase configuration ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyA9QXQ1zBk5puMIWbAvbagkyZ3fDzomMPg",
+          authDomain: "expense-d7ab7.firebaseapp.com",
+          projectId: "expense-d7ab7",
+          storageBucket: "expense-d7ab7.firebasestorage.app",
+          messagingSenderId: "764563576130",
+          appId: "1:764563576130:web:2c5edf435237c681064db",
+          measurementId: "G-SHM0T7TQFT"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let expensesCollection;
+
+        // --- DOM Elements ---
+        const loginView = document.getElementById('login-view');
+        const mainApp = document.getElementById('main-app');
+        const loginForm = document.getElementById('login-form');
+        const logoutBtn = document.getElementById('logout-btn');
+        const categorySelect = document.getElementById('category');
+        const expenseForm = document.getElementById('expense-form');
+        const descriptionInput = document.getElementById('description');
+        const expenseTableBody = document.getElementById('expense-table-body');
+        const totalIncomeEl = document.getElementById('total-income');
+        const totalExpensesEl = document.getElementById('total-expenses');
+        const netTotalEl = document.getElementById('net-total');
+        const incomeCard = document.getElementById('income-card');
+        const expensesCard = document.getElementById('expenses-card');
+        const currentMonthDisplay = document.getElementById('current-month-display');
+        const prevMonthBtn = document.getElementById('prev-month-btn');
+        const nextMonthBtn = document.getElementById('next-month-btn');
+        const tableMonthName = document.getElementById('table-month-name');
+        const rollOverBtn = document.getElementById('roll-over-btn');
+        const adminIndicator = document.getElementById('admin-indicator');
+        const adminActions = document.getElementById('admin-actions');
+        const deleteSelectedBtn = document.getElementById('delete-selected-btn');
+        const selectedCount = document.getElementById('selected-count');
+        const selectAllCheckbox = document.getElementById('select-all-checkbox');
+        const summaryView = document.getElementById('summary-view');
+        const appView = document.getElementById('app-view');
+        const summaryIncomeEl = document.getElementById('summary-income');
+        const summaryExpensesEl = document.getElementById('summary-expenses');
+        const summaryNetEl = document.getElementById('summary-net');
+        const modal = document.getElementById('custom-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalSummaryContent = document.getElementById('modal-summary-content');
+        const modalButtons = document.getElementById('modal-buttons');
+        const modalIconContainer = document.getElementById('modal-icon-container');
+        const tabs = document.getElementById('tabs');
+
+        // --- State ---
+        const CATEGORIES = ['Income', 'Housing', 'Credit Card', 'Market', 'Transport', 'Education', 'Health Care', 'Utilities', 'Expectations', 'Entertainment', 'Insurance', 'Other'];
+        let currentDate = new Date();
+        currentDate.setFullYear(2025);
+        currentDate.setMonth(8); // 8 = September
+        let currentMonth = currentDate.getMonth();
+        let currentYear = currentDate.getFullYear();
+        let unsubscribe; // To detach the Firestore listener
+        let currentUserId = null;
+        let adminMode = false;
+        let allExpenses = []; // Local cache of expenses for re-rendering
+        let selectedExpenses = new Set();
+        let activeTab = 'recurring';
+
+        // --- Functions ---
+        
+        function populateCategoryDropdown() {
+            categorySelect.innerHTML = '';
+            CATEGORIES.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat;
+                option.textContent = cat;
+                categorySelect.appendChild(option);
+            });
+        }
+        
+        function showModal(message, onConfirm) {
+            modalTitle.textContent = 'Confirmation';
+            modalMessage.textContent = message;
+            modalMessage.style.display = 'block';
+            modalSummaryContent.style.display = 'none';
+            modal.classList.remove('hidden');
+            modalButtons.innerHTML = `<button id="modal-confirm-btn" class="px-4 py-2 bg-green-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-300">Confirm</button><button id="modal-cancel-btn" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-auto ml-2 shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300">Cancel</button>`;
+            modalIconContainer.innerHTML = `<svg class="h-6 w-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+            modalIconContainer.className = 'mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100';
+            const confirmHandler = () => { if(onConfirm) onConfirm(); hideModal(); };
+            const cancelHandler = () => { hideModal(); };
+            document.getElementById('modal-confirm-btn').addEventListener('click', confirmHandler);
+            document.getElementById('modal-cancel-btn').addEventListener('click', cancelHandler);
+        }
+
+        function showAlertModal(message) {
+            modalTitle.textContent = 'Information';
+            modalMessage.textContent = message;
+            modalMessage.style.display = 'block';
+            modalSummaryContent.style.display = 'none';
+            modal.classList.remove('hidden');
+            modalButtons.innerHTML = `<button id="modal-ok-btn" class="px-4 py-2 bg-blue-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300">OK</button>`;
+            modalIconContainer.innerHTML = `<svg class="h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+             modalIconContainer.className = 'mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100';
+            document.getElementById('modal-ok-btn').addEventListener('click', hideModal);
+        }
+
+        function showSummaryModal(title, htmlContent) {
+            modalTitle.textContent = title;
+            modalSummaryContent.innerHTML = htmlContent;
+            modalMessage.style.display = 'none';
+            modalSummaryContent.style.display = 'block';
+            modal.classList.remove('hidden');
+            modalButtons.innerHTML = `<button id="modal-close-btn" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-auto shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300">Close</button>`;
+            document.getElementById('modal-close-btn').addEventListener('click', hideModal);
+        }
+
+        function hideModal() { modal.classList.add('hidden'); }
+        function formatMonthYear(date) { return `${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getFullYear()}`; }
+        function displayMonth(date) {
+            const monthYearStr = `${date.toLocaleString('default', { month: 'long' })} ${date.getFullYear()}`;
+            currentMonthDisplay.textContent = monthYearStr;
+            tableMonthName.textContent = monthYearStr;
+        }
+
+        function updateSelectionUI() {
+            selectedCount.textContent = selectedExpenses.size;
+            selectAllCheckbox.checked = allExpenses.length > 0 && selectedExpenses.size === allExpenses.length;
+        }
+
+        function renderExpenses() {
+            // Filter based on active tab
+            const itemsToDisplay = allExpenses.filter(exp => {
+                return activeTab === 'recurring' ? exp.recurring : !exp.recurring;
+            });
+
+            expenseTableBody.innerHTML = '';
+            
+            // Calculate totals from ALL expenses for the month, not just the visible ones
+            let income = 0, expensesTotal = 0;
+            allExpenses.forEach(exp => {
+                exp.amount > 0 ? income += exp.amount : expensesTotal += exp.amount;
+            });
+
+            itemsToDisplay.forEach(expense => {
+                const row = document.createElement('tr');
+                const amountClass = expense.amount >= 0 ? 'text-green-600' : 'text-red-600';
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap admin-control">
+                        <input type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 select-checkbox" data-id="${expense.id}" ${selectedExpenses.has(expense.id) ? 'checked' : ''}>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap editable-cell" data-id="${expense.id}" data-field="description"><div class="text-sm font-medium text-gray-900">${expense.description}</div></td>
+                    <td class="px-6 py-4 whitespace-nowrap editable-cell" data-id="${expense.id}" data-field="category"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">${expense.category}</span></td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium ${amountClass} editable-cell" data-id="${expense.id}" data-field="amount">${expense.amount.toFixed(2).replace('.', ',')} €</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center admin-control">
+                        <input type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 recurring-checkbox" data-id="${expense.id}" ${expense.recurring ? 'checked' : ''}>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium admin-control"><button class="text-red-600 hover:text-red-900 delete-btn" data-id="${expense.id}">Delete</button></td>
+                `;
+                expenseTableBody.appendChild(row);
+            });
+            const net = income + expensesTotal;
+            const isPastMonth = new Date(currentYear, currentMonth) < new Date(new Date().getFullYear(), new Date().getMonth());
+            if(isPastMonth && !(new Date().getFullYear() === currentYear && new Date().getMonth() === currentMonth)){
+                appView.classList.add('hidden'); summaryView.classList.remove('hidden');
+                summaryIncomeEl.textContent = `€${income.toFixed(2)}`; summaryExpensesEl.textContent = `€${expensesTotal.toFixed(2)}`; summaryNetEl.textContent = `€${net.toFixed(2)}`;
+            } else {
+                appView.classList.remove('hidden'); summaryView.classList.add('hidden');
+                totalIncomeEl.textContent = `€${income.toFixed(2)}`; totalExpensesEl.textContent = `€${expensesTotal.toFixed(2)}`; netTotalEl.textContent = `€${net.toFixed(2)}`;
+            }
+            updateSelectionUI();
+        }
+        
+        async function fetchAndRenderExpenses() {
+            if (!currentUserId) return;
+            if (unsubscribe) unsubscribe();
+            const monthYear = formatMonthYear(new Date(currentYear, currentMonth));
+            const q = query(expensesCollection, where("monthYear", "==", monthYear));
+            unsubscribe = onSnapshot(q, (querySnapshot) => {
+                allExpenses = [];
+                querySnapshot.forEach((doc) => allExpenses.push({ id: doc.id, ...doc.data() }));
+                allExpenses.sort((a, b) => {
+                    if (a.amount >= 0 && b.amount >= 0) return b.amount - a.amount;
+                    if (a.amount < 0 && b.amount < 0) return a.amount - b.amount;
+                    return a.amount >= 0 ? -1 : 1;
+                });
+                renderExpenses(); // Now calls render without args
+            }, (error) => console.error("Error fetching real-time expenses: ", error));
+            displayMonth(new Date(currentYear, currentMonth));
+        }
+
+        async function deleteSingleExpense(id) {
+            showModal(`Are you sure you want to delete this entry?`, async () => {
+                try { await deleteDoc(doc(db, "expenses", id)); } 
+                catch (error) { console.error("Error deleting document:", error); }
+            });
+        }
+
+        async function deleteSelectedExpenses() {
+            if (selectedExpenses.size === 0) {
+                showAlertModal("No entries selected to delete.");
+                return;
+            }
+            showModal(`Delete ${selectedExpenses.size} selected entries? This cannot be undone.`, async () => {
+                const batch = writeBatch(db);
+                selectedExpenses.forEach(id => batch.delete(doc(db, "expenses", id)));
+                try {
+                    await batch.commit();
+                    selectedExpenses.clear();
+                    updateSelectionUI();
+                } catch (error) { console.error("Error batch deleting documents:", error); }
+            });
+        }
+
+        function makeCellEditable(cell) {
+            const id = cell.dataset.id;
+            const field = cell.dataset.field;
+            if (!id || !field) return;
+
+            const originalExpense = allExpenses.find(exp => exp.id === id);
+            if (!originalExpense) return;
+            const originalValue = originalExpense[field];
+            
+            const originalInnerHTML = cell.innerHTML;
+            cell.innerHTML = ''; 
+
+            let input;
+            if (field === 'category') {
+                input = document.createElement('select');
+                input.className = 'edit-input';
+                CATEGORIES.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat;
+                    if (cat === originalValue) option.selected = true;
+                    input.appendChild(option);
+                });
+            } else {
+                input = document.createElement('input');
+                input.className = 'edit-input';
+                input.type = field === 'amount' ? 'number' : 'text';
+                if (field === 'amount') input.step = '0.01';
+                input.value = originalValue;
+            }
+
+            cell.appendChild(input);
+            input.focus();
+            input.select();
+
+            const saveChanges = async () => {
+                let newValue = input.value;
+                if (field === 'amount') {
+                    newValue = parseFloat(newValue);
+                    if (isNaN(newValue)) {
+                        cell.innerHTML = originalInnerHTML; // Revert on invalid number
+                        return;
+                    }
+                }
+
+                if (newValue !== originalValue) {
+                    try {
+                        const docRef = doc(db, "expenses", id);
+                        await updateDoc(docRef, { [field]: newValue });
+                    } catch (error) {
+                        console.error("Error updating document:", error);
+                        cell.innerHTML = originalInnerHTML;
+                    }
+                } else {
+                    cell.innerHTML = originalInnerHTML;
+                }
+            };
+
+            input.addEventListener('blur', saveChanges);
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') input.blur();
+                else if (e.key === 'Escape') cell.innerHTML = originalInnerHTML;
+            });
+        }
+
+        expenseTableBody.addEventListener('click', async (e) => {
+            if (e.target.closest('.delete-btn')) deleteSingleExpense(e.target.closest('.delete-btn').dataset.id);
+            if (e.target.closest('.select-checkbox')) {
+                const checkbox = e.target.closest('.select-checkbox');
+                const id = checkbox.dataset.id;
+                checkbox.checked ? selectedExpenses.add(id) : selectedExpenses.delete(id);
+                updateSelectionUI();
+            }
+            if (e.target.closest('.recurring-checkbox')) {
+                const checkbox = e.target.closest('.recurring-checkbox');
+                const id = checkbox.dataset.id;
+                const isRecurring = checkbox.checked;
+                try {
+                    await updateDoc(doc(db, "expenses", id), { recurring: isRecurring });
+                } catch (error) {
+                    console.error("Error updating recurring status:", error);
+                    // Revert checkbox on error if needed
+                    checkbox.checked = !isRecurring;
+                }
+            }
+            if (adminMode) {
+                const cell = e.target.closest('.editable-cell');
+                if (cell && !cell.querySelector('input, select')) {
+                    makeCellEditable(cell);
+                }
+            }
+        });
+
+
+        selectAllCheckbox.addEventListener('change', (e) => {
+            const itemsInView = allExpenses.filter(exp => activeTab === 'recurring' ? exp.recurring : !exp.recurring);
+            if (e.target.checked) {
+                itemsInView.forEach(exp => selectedExpenses.add(exp.id));
+            } else {
+                itemsInView.forEach(exp => selectedExpenses.delete(exp.id));
+            }
+            renderExpenses();
+        });
+
+        deleteSelectedBtn.addEventListener('click', deleteSelectedExpenses);
+
+        descriptionInput.addEventListener('input', () => {
+            if (descriptionInput.value.toLowerCase() === 'admin') {
+                adminMode = !adminMode;
+                document.body.classList.toggle('admin-mode', adminMode);
+                adminIndicator.classList.toggle('hidden', !adminMode);
+                adminActions.classList.toggle('hidden', !adminMode);
+                if (!adminMode) {
+                    selectedExpenses.clear();
+                    const editingCell = document.querySelector('.editable-cell input, .editable-cell select');
+                    if (editingCell) editingCell.blur(); // Save any active edit
+                }
+                renderExpenses();
+                setTimeout(() => { descriptionInput.value = ''; }, 100);
+            }
+        });
+
+        expenseForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const description = descriptionInput.value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const category = document.getElementById('category').value;
+            const recurring = document.getElementById('recurring').checked;
+            if (!description || isNaN(amount) || !category) { showAlertModal("Please fill in all fields correctly."); return; }
+            try {
+                await addDoc(expensesCollection, { description, amount, category, recurring, monthYear: formatMonthYear(new Date(currentYear, currentMonth)), createdAt: serverTimestamp() });
+                expenseForm.reset();
+            } catch (error) { console.error("Error adding document: ", error); }
+        });
+        
+        rollOverBtn.addEventListener('click', async () => {
+            showModal('Roll over recurring expenses to the next month?', async () => {
+                const currentMonthYear = formatMonthYear(new Date(currentYear, currentMonth));
+                const nextMonthDate = new Date(currentYear, currentMonth + 1, 1);
+                const nextMonthYear = formatMonthYear(nextMonthDate);
+                const checkForExistingQuery = query(expensesCollection, where("monthYear", "==", nextMonthYear));
+                const existingDocsSnapshot = await getDocs(checkForExistingQuery);
+                if (!existingDocsSnapshot.empty) { showAlertModal("Next month already has entries. Roll-over cancelled."); return; }
+                const q = query(expensesCollection, where("monthYear", "==", currentMonthYear), where("recurring", "==", true));
+                try {
+                    const querySnapshot = await getDocs(q);
+                    const batch = writeBatch(db);
+                    querySnapshot.forEach(docSnap => {
+                        const newDocRef = doc(collection(db, "expenses"));
+                        const data = docSnap.data();
+                        batch.set(newDocRef, { ...data, monthYear: nextMonthYear, createdAt: serverTimestamp() });
+                    });
+                    await batch.commit();
+                    currentMonth++;
+                    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+                    fetchAndRenderExpenses();
+                } catch(error) { console.error("Error rolling over expenses:", error); }
+            });
+        });
+
+        tabs.addEventListener('click', (e) => {
+            const tabId = e.target.id;
+            if (tabId === 'tab-recurring' || tabId === 'tab-one-off') {
+                document.querySelector('.tab.active').classList.remove('active');
+                e.target.classList.add('active');
+                activeTab = tabId === 'tab-recurring' ? 'recurring' : 'one-off';
+                selectedExpenses.clear(); // Clear selection when switching tabs
+                renderExpenses();
+            }
+        });
+
+        prevMonthBtn.addEventListener('click', () => {
+            currentMonth--;
+            if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+            fetchAndRenderExpenses();
+        });
+
+        nextMonthBtn.addEventListener('click', () => {
+            currentMonth++;
+            if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+            fetchAndRenderExpenses();
+        });
+
+        incomeCard.addEventListener('click', () => {
+            const incomeItems = allExpenses.filter(e => e.amount > 0);
+            let content = '<ul class="space-y-2">';
+            incomeItems.forEach(item => {
+                content += `<li class="flex justify-between items-center"><span class="text-gray-700">${item.description}</span><span class="font-medium text-green-600">${item.amount.toFixed(2).replace('.',',')} €</span></li>`;
+            });
+            content += '</ul>';
+            if (incomeItems.length === 0) content = '<p class="text-gray-500">No income entries for this month.</p>';
+            showSummaryModal('Income Details', content);
+        });
+
+        expensesCard.addEventListener('click', () => {
+            const expenseItems = allExpenses.filter(e => e.amount < 0);
+            if (expenseItems.length === 0) {
+                 showSummaryModal('Expenses by Category', '<p class="text-gray-500">No expense entries for this month.</p>');
+                 return;
+            }
+
+            const categoryTotals = expenseItems.reduce((acc, item) => {
+                acc[item.category] = (acc[item.category] || 0) + item.amount;
+                return acc;
+            }, {});
+
+            const sortedCategories = Object.entries(categoryTotals).sort((a, b) => a[1] - b[1]);
+
+            let content = '<ul class="space-y-2">';
+            sortedCategories.forEach(([category, total]) => {
+                content += `<li class="flex justify-between items-center"><span class="text-gray-700">${category}</span><span class="font-medium text-red-600">${total.toFixed(2).replace('.',',')} €</span></li>`;
+            });
+            content += '</ul>';
+            showSummaryModal('Expenses by Category', content);
+        });
+
+        // --- Authentication Logic ---
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                showAlertModal("Login Failed: " + error.message);
+            }
+        });
+
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Logout failed:", error);
+            }
+        });
+        
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // User is logged in
+                currentUserId = user.uid;
+                loginView.classList.add('hidden');
+                mainApp.classList.remove('hidden');
+                
+                expensesCollection = collection(db, "expenses");
+                populateCategoryDropdown();
+                fetchAndRenderExpenses();
+            } else {
+                // User is logged out
+                currentUserId = null;
+                loginView.classList.remove('hidden');
+                mainApp.classList.add('hidden');
+                if (unsubscribe) unsubscribe(); // Stop listening for data
+            }
+        });
+    </script>
+</body>
+</html>
+
